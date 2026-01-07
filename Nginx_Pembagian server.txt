@@ -1,0 +1,249 @@
+nginx.conf
+#user  nobody;
+worker_processes  1;
+
+#error_log  logs/error.log;
+#error_log  logs/error.log  notice;
+#error_log  logs/error.log  info;
+
+#pid        logs/nginx.pid;
+
+events {
+    worker_connections  1024;
+}
+
+http {
+    include       mime.types;
+    default_type  application/octet-stream;
+
+    #log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+    #                  '$status $body_bytes_sent "$http_referer" '
+    #                  '"$http_user_agent" "$http_x_forwarded_for"';
+
+    #access_log  logs/access.log  main;
+
+    sendfile        on;
+    #tcp_nopush     on;
+
+    #keepalive_timeout  0;
+    keepalive_timeout  65;
+
+    #gzip  on;
+
+    # ====================================================
+    # Definisi upstream (kumpulan backend server)
+    # Letakkan di dalam blok http, bukan di dalam server {}
+    # ====================================================
+    upstream backend {
+        # tiara
+        server 10.10.15.36;
+      # contoh backend server (ubah sesuai kebutuhan)
+        # server backend1.example.com;
+        # server backend2.example.com;
+    }
+
+    # ====================================================
+    # Server utama yang akan menerima request dari klien
+    # ====================================================
+    server {
+        listen       80;
+        server_name  _;
+        
+        #access_log  logs/host.access.log  main;
+
+        location / {
+            # Gunakan upstream bernama "backend"
+            proxy_pass http://backend;
+            
+            # Header tambahan agar backend tahu IP asli klien
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+            # root   html;
+            # index  index.html index.htm;
+        }
+
+        #error_page  404              /404.html;
+
+        # redirect server error pages to the static page /50x.html
+        #
+        error_page   500 502 503 504  /50x.html;
+        location = /50x.html {
+            root   html;
+        }
+
+        # proxy the PHP scripts to Apache listening on 127.0.0.1:80
+        #
+        #location ~ \.php$ {
+        #    proxy_pass   http://127.0.0.1;
+        #}
+
+        # pass the PHP scripts to FastCGI server listening on 127.0.0.1:9000
+        #
+        #location ~ \.php$ {
+        #    root           html;
+        #    fastcgi_pass   127.0.0.1:9000;
+        #    fastcgi_index  index.php;
+        #    fastcgi_param  SCRIPT_FILENAME  /scripts$fastcgi_script_name;
+        #    include        fastcgi_params;
+        #}
+
+        # deny access to .htaccess files, if Apache's document root
+        # concurs with nginx's one
+        #
+        #location ~ /\.ht {
+        #    deny  all;
+        #}
+    }
+
+    # another virtual host using mix of IP-, name-, and port-based configuration
+    #
+    #server {
+    #    listen       8000;
+    #    listen       somename:8080;
+    #    server_name  somename  alias  another.alias;
+
+    #    location / {
+    #        root   html;
+    #        index  index.html index.htm;
+    #    }
+    #}
+
+    # HTTPS server
+    #
+    #server {
+    #    listen       443 ssl;
+    #    server_name  localhost;
+
+    #    ssl_certificate      cert.pem;
+    #    ssl_certificate_key  cert.key;
+
+    #    ssl_session_cache    shared:SSL:1m;
+    #    ssl_session_timeout  5m;
+
+    #    ssl_ciphers  HIGH:!aNULL:!MD5;
+    #    ssl_prefer_server_ciphers  on;
+
+    #    location / {
+    #        root   html;
+    #        index  index.html index.htm;
+    #    }
+    #}
+}
+
+index.html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upload & Galeri Gambar</title>
+
+<style>
+    body{
+        font-family: "Poppins", sans-serif;
+        background: linear-gradient(135deg, #8BC6EC 0%, #9599E2 100%);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-direction: column;
+        min-height: 100vh;
+        margin: 0;
+        padding: 30px;
+    }
+
+    .card{
+        background: white;
+        padding: 22px;
+        width: 350px;
+        border-radius: 15px;
+        text-align: center;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        margin-bottom: 30px;
+    }
+
+    button{
+        margin-top: 12px;
+        padding: 10px 18px;
+        border: none;
+        background: #6777EF;
+        color: white;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 15px;
+        transition: 0.3s;
+    }
+    button:hover{
+        background: #4a56d6;
+        transform: scale(1.05);
+    }
+
+    .gallery{
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 15px;
+        width: 90%;
+        max-width: 900px;
+    }
+
+    .gallery img{
+        width: 100%;
+        border-radius: 12px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        animation: fadeIn 0.5s ease;
+        object-fit: cover;
+        height: 150px;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: scale(0.92); }
+        to { opacity: 1; transform: scale(1); }
+    }
+</style>
+</head>
+
+<body>
+
+<div class="card">
+    <h2>Upload Gambar</h2>
+    <p>Pilih gambar lalu klik Upload</p>
+
+    <input type="file" id="fileInput" accept="image/*"><br>
+    <button id="uploadBtn">Upload</button>
+</div>
+
+<div class="gallery" id="gallery"></div>
+
+<script>
+    const fileInput = document.getElementById("fileInput");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const gallery = document.getElementById("gallery");
+    let selectedFile = null;
+
+    fileInput.addEventListener("change", function(){
+        selectedFile = this.files[0];
+    });
+
+    uploadBtn.addEventListener("click", function(){
+        if(!selectedFile){
+            alert("Silahkan pilih gambar terlebih dahulu.");
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function(){
+            const img = document.createElement("img");
+            img.src = reader.result;
+            gallery.appendChild(img);
+        }
+        reader.readAsDataURL(selectedFile);
+
+        // reset input
+        fileInput.value = "";
+        selectedFile = null;
+    });
+</script>
+
+</body>
+</html>
